@@ -39,7 +39,7 @@ targets:
           - CFBundleTypeName: Document
             LSHandlerRank: Alternate
             LSItemContentTypes: [public.item, public.data, public.content]
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight] # paysage : seulement l'horloge (EcamViewController)
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: fr.cyprien.ecam

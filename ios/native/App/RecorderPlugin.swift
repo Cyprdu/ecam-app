@@ -38,6 +38,7 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "alarmSoundReset", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "theme", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "brightness", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clock", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveShell", returnType: CAPPluginReturnPromise),
     ]
 
@@ -61,7 +62,10 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func brightness(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             guard let screen = self.bridge?.viewController?.view.window?.windowScene?.screen else { return call.resolve() }
-            if call.getBool("max") == true {
+            if let level = call.getDouble("level") { // horloge : luminosité choisie, remontée pendant l'aube
+                if self.savedBrightness == nil { self.savedBrightness = screen.brightness }
+                screen.brightness = CGFloat(min(1, max(0, level)))
+            } else if call.getBool("max") == true {
                 if self.savedBrightness == nil { self.savedBrightness = screen.brightness }
                 screen.brightness = 1
             } else if let before = self.savedBrightness {
@@ -70,6 +74,21 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             call.resolve()
         }
+    }
+
+    // ---------- Horloge de nuit : plein écran paysage, écran allumé, état de charge ----------
+    @objc func clock(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? false
+        DispatchQueue.main.async {
+            (self.bridge?.viewController as? EcamViewController)?.setClock(on)
+            UIDevice.current.isBatteryMonitoringEnabled = on
+            call.resolve(RecorderPlugin.battery())
+        }
+    }
+
+    static func battery() -> [String: Any] {
+        let s = UIDevice.current.batteryState
+        return ["known": s != .unknown, "charging": s == .charging || s == .full]
     }
 
     // ---------- Copie de l'app pour le hors ligne (voir EcamViewController.loadShell) ----------
@@ -108,6 +127,9 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
     // ---------- Documents reçus par « Partager › ECAM » ----------
     override public func load() {
         Incoming.shared.onReceive = { [weak self] in self?.notifyListeners("shared", data: [:]) }
+        NotificationCenter.default.addObserver(forName: UIDevice.batteryStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.notifyListeners("battery", data: RecorderPlugin.battery())
+        }
     }
 
     @objc func incoming(_ call: CAPPluginCall) {

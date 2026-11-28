@@ -13,6 +13,24 @@ class EcamViewController: CAPBridgeViewController, UITabBarDelegate {
     static let shellFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("offline-shell.html")
     private var offlineNav: OfflineNavigation?
 
+    // Horloge de nuit : paysage, sans barre d'état ni barre d'accueil, écran jamais en veille. Le reste de l'app : portrait.
+    private(set) var clockMode = false
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { clockMode ? .landscape : .portrait }
+    override var prefersStatusBarHidden: Bool { clockMode || super.prefersStatusBarHidden }
+    override var prefersHomeIndicatorAutoHidden: Bool { clockMode }
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { clockMode ? .all : [] }
+
+    func setClock(_ on: Bool) {
+        clockMode = on
+        UIApplication.shared.isIdleTimerDisabled = on
+        webView?.allowsBackForwardNavigationGestures = !on // pas de « retour » en effleurant le bord la nuit
+        setNeedsStatusBarAppearanceUpdate()
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
+        setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
+        setNeedsUpdateOfSupportedInterfaceOrientations()
+        view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: on ? .landscapeRight : .portrait)) { _ in }
+    }
+
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(RecorderPlugin())
         // Site injoignable (avion, pas de réseau) ou qui ne répond pas après 6 s : on affiche la copie de l'app
