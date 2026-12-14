@@ -40,7 +40,28 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "brightness", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clock", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveShell", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "home", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "jarvis", returnType: CAPPluginReturnPromise),
     ]
+
+    // ---------- Jarvis : retour à l'accueil, page racine, résumé pour les widgets ----------
+    @objc func home(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            JarvisCenter.shared.goHome()
+            call.resolve()
+        }
+    }
+
+    // { root: Bool } et/ou { info: "<JSON>" } (voir cloud/public/jarvis.js)
+    @objc func jarvis(_ call: CAPPluginCall) {
+        let root = call.getBool("root")
+        let info = call.getString("info")
+        DispatchQueue.main.async {
+            if let root { (self.bridge?.viewController as? EcamViewController)?.setRoot(root) }
+            if let info { JarvisCenter.shared.update(infoJSON: info) }
+            call.resolve()
+        }
+    }
 
     // ---------- Barre d'onglets native et thème ----------
     @objc func tabs(_ call: CAPPluginCall) {
@@ -126,7 +147,9 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // ---------- Documents reçus par « Partager › ECAM » ----------
     override public func load() {
-        Incoming.shared.onReceive = { [weak self] in self?.notifyListeners("shared", data: [:]) }
+        if (bridge?.viewController as? EcamViewController)?.app ?? .ecam == .ecam { // documents reçus : rangés depuis l'app ECAM
+            Incoming.shared.onReceive = { [weak self] in self?.notifyListeners("shared", data: [:]) }
+        }
         NotificationCenter.default.addObserver(forName: UIDevice.batteryStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.notifyListeners("battery", data: RecorderPlugin.battery())
         }

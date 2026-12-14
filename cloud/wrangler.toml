@@ -27,3 +27,12 @@ CLOUD_FALLBACK_HOURS = "12"
 ICS_URL = "https://calendar.ecam.fr/getICS?userid=B9695354-CAED-432E-B363-D15150515020"
 VAPID_SUB = "https://ecam-app.cyprien-veyret.workers.dev"
 VAPID_PUBLIC = "BIb2HGdNaD77Ye2fJrPGgRYdJ-bfV8YDhISqMR2UDyAM15uTVJEEtLuhoFxSu6p8SIfvzlSb5MPwNkUG_TbHZ8k"
+
+# Partage iPhone ⇄ PC en temps réel (WebSocket en hibernation, offert dans le plan gratuit)
+[[durable_objects.bindings]]
+name = "CLIP_HUB"
+class_name = "ClipHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ClipHub"]

@@ -1,6 +1,6 @@
 {
   "appId": "fr.cyprien.ecam",
-  "appName": "ECAM",
+  "appName": "Jarvis",
   "webDir": "public",
   "server": {
     "url": "https://ecam-app.cyprien-veyret.workers.dev",

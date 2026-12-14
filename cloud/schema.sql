@@ -13,3 +13,6 @@ CREATE INDEX IF NOT EXISTS files_event ON files(event_uid);
 -- Budget étudiant : montants en centimes, identifiant créé par l'app (renvoi sans doublon après une coupure réseau)
 CREATE TABLE IF NOT EXISTS expenses (id TEXT PRIMARY KEY, day TEXT, cents INTEGER, category TEXT, label TEXT, created TEXT);
 CREATE INDEX IF NOT EXISTS expenses_day ON expenses(day);
+-- Partage iPhone ⇄ PC : textes ici, fichiers dans R2 (clip/<id>), gardés 3 jours
+CREATE TABLE IF NOT EXISTS clips (id TEXT PRIMARY KEY, kind TEXT, name TEXT, mime TEXT, size INTEGER, text TEXT, source TEXT, created TEXT);
+CREATE INDEX IF NOT EXISTS clips_created ON clips(created);

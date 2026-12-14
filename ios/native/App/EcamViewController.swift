@@ -3,8 +3,19 @@ import UIKit
 import WebKit
 
 // Vue web Capacitor qui charge l'app ECAM (adresse dans Resources/capacitor.config.json)
-// et lui donne accès à l'enregistreur natif : window.Capacitor.Plugins.EcamRecorder
+// et lui donne accès à l'enregistreur natif : window.Capacitor.Plugins.EcamRecorder.
+// Jarvis : une instance par app de l'accueil (ECAM, Budget, Cinéma…), qui dit à la page web quelle app elle est.
 class EcamViewController: CAPBridgeViewController, UITabBarDelegate {
+    static let site = "https://ecam-app.cyprien-veyret.workers.dev"
+    private(set) var app: JarvisApp = .ecam
+    /// Page racine de l'app, sans feuille ouverte : le glissement depuis le bord ramène à l'accueil Jarvis
+    private(set) var atRoot = true
+
+    convenience init(app: JarvisApp) {
+        self.init(nibName: nil, bundle: nil)
+        self.app = app
+    }
+
     // Onglets natifs (Liquid Glass sur iOS 26) : l'app web dit lequel est actif, la barre lui dit lequel est touché
     static let tabs = [("agenda", "Agenda", "calendar"), ("devoirs", "Devoirs", "checkmark.circle"), ("assistant", "Assistant", "sparkles"),
                        ("notes", "Notes", "rosette"), ("ecam", "ECAM", "square.grid.2x2")]
@@ -32,7 +43,21 @@ class EcamViewController: CAPBridgeViewController, UITabBarDelegate {
     }
 
     override func capacitorDidLoad() {
+        // Avant le chargement de la page : quelle app de Jarvis elle affiche (lu par jarvis.js)
+        if let mode = app.webMode {
+            let script = WKUserScript(source: "window.JARVIS_APP = \"\(mode)\";", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            webView?.configuration.userContentController.addUserScript(script)
+        }
         bridge?.registerPluginInstance(RecorderPlugin())
+        // Page à part (Partage) : chargée juste après le démarrage de Capacitor
+        if let path = app.path, let url = URL(string: Self.site + path) {
+            DispatchQueue.main.async { [weak self] in self?.webView?.load(URLRequest(url: url)) }
+        }
+        if #unavailable(iOS 18.0) { // avant iOS 18 (pas de transition « zoom ») : glisser depuis le bord gauche = accueil
+            let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(edgeHome(_:)))
+            edge.edges = .left
+            view.addGestureRecognizer(edge)
+        }
         // Site injoignable (avion, pas de réseau) ou qui ne répond pas après 6 s : on affiche la copie de l'app
         if let web = webView {
             let nav = OfflineNavigation(next: web.navigationDelegate) { [weak self] in self?.loadShell() }
@@ -69,10 +94,32 @@ class EcamViewController: CAPBridgeViewController, UITabBarDelegate {
 
     // Même adresse que le site : la page garde ses données (clé, agenda…) et ses appels au serveur remarchent dès le retour du réseau
     func loadShell() {
-        guard let web = webView, let html = try? String(contentsOf: Self.shellFile, encoding: .utf8),
-              let url = URL(string: "https://ecam-app.cyprien-veyret.workers.dev/") else { return }
+        guard app.path == nil, let web = webView, let html = try? String(contentsOf: Self.shellFile, encoding: .utf8),
+              let url = URL(string: Self.site + "/") else { return }
         web.stopLoading()
         web.loadSimulatedRequest(URLRequest(url: url), responseHTML: html)
+    }
+
+    // ---------- Jarvis ----------
+    func setRoot(_ root: Bool) {
+        atRoot = root
+        // À la racine, le bord gauche sert au retour à l'accueil, pas à l'historique de la page
+        webView?.allowsBackForwardNavigationGestures = !root && !clockMode
+    }
+
+    @objc private func edgeHome(_ g: UIScreenEdgePanGestureRecognizer) {
+        guard atRoot, g.state == .ended, g.translation(in: view).x > 80 else { return }
+        JarvisCenter.shared.goHome()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        webView?.evaluateJavaScript("window.jarvisShown && window.jarvisShown()")
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if isBeingDismissed || presentingViewController == nil { JarvisCenter.shared.didClose(self) }
     }
 
     func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {

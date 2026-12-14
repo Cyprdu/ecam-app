@@ -1,12 +1,12 @@
 // Cache de l'app (fonctionne hors ligne) + notifications push.
-const CACHE = 'ecam-v68';
-const SHELL = ['/', '/app.css', '/budget.js', '/saints.js', '/bible.js', '/app.js', '/manifest.webmanifest', '/icon-180.png', 'https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js'];
+const CACHE = 'ecam-v76';
+const SHELL = ['/', '/app.css', '/budget.js', '/saints.js', '/bible.js', '/perso.js', '/vie.js', '/horloge.js', '/jarvis.js', '/app.js', '/manifest.webmanifest', '/icon-180.png', 'https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   // seulement l'app elle-même : pas l'API, ni les fichiers (audio, PDF), ni les pages publiques (notes famille, calendrier)
-  if (e.request.method !== 'GET' || /^\/(api|f|notes|cal|up|mcp)\//.test(url.pathname)) return;
+  if (e.request.method !== 'GET' || /^\/(api|f|notes|cal|up|mcp|clip)\//.test(url.pathname)) return;
   // Réseau d'abord, cache en secours
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((res) => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }

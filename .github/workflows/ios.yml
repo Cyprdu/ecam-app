@@ -1,4 +1,4 @@
-# Compile l'app iPhone sur un Mac de GitHub (gratuit) et fournit ECAM.ipa, non signée :
+# Compile l'app iPhone Jarvis sur un Mac de GitHub (gratuit) et fournit Jarvis.ipa, non signée :
 # SideStore la signe à l'installation. Onglet Actions → « App iPhone » → Run workflow.
 name: App iPhone
 on:
@@ -23,24 +23,25 @@ jobs:
       - name: Compilation
         run: |
           cd ios
-          xcodebuild -project ECAM.xcodeproj -scheme ECAM -configuration Release \
+          xcodebuild -project Jarvis.xcodeproj -scheme Jarvis -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
       - name: Paquet .ipa
         run: |
           cd ios
-          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/ECAM.app Payload/
-          zip -qry ECAM.ipa Payload
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Jarvis.app Payload/
+          zip -qry Jarvis.ipa Payload
+          cp Jarvis.ipa ECAM.ipa   # ancien lien de téléchargement, toujours valable
       - uses: actions/upload-artifact@v4
         with:
-          name: ECAM-ipa
-          path: ios/ECAM.ipa
+          name: Jarvis-ipa
+          path: ios/Jarvis.ipa
       # Lien fixe vers la dernière version, téléchargeable depuis l'iPhone sans compte GitHub :
-      # https://github.com/Cyprdu/ecam-app/releases/latest/download/ECAM.ipa
+      # https://github.com/Cyprdu/ecam-app/releases/latest/download/Jarvis.ipa
       - name: Publier la dernière version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "App iPhone ECAM" --notes "Dernière version de l'app iPhone (à installer avec SideStore)." --latest
-          gh release upload latest ios/ECAM.ipa --clobber
-          gh release edit latest --notes "Dernière version de l'app iPhone, compilée le $(date -u '+%d/%m/%Y à %H:%M') UTC (commit ${GITHUB_SHA::7}). À installer avec SideStore." --latest
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "App iPhone Jarvis" --notes "Dernière version de l'app iPhone (à installer avec SideStore)." --latest
+          gh release upload latest ios/Jarvis.ipa ios/ECAM.ipa --clobber
+          gh release edit latest --title "App iPhone Jarvis" --notes "Dernière version de l'app iPhone Jarvis, compilée le $(date -u '+%d/%m/%Y à %H:%M') UTC (commit ${GITHUB_SHA::7}). À installer avec SideStore." --latest

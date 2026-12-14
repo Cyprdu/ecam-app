@@ -25,3 +25,13 @@ eq(m.length, 2); eq(m.find((n) => n.subject === 'Gestion').grade, '14.00/20'); e
 m = mergeManual([{ ...aj, grade: '13.50/20' }, { grade: '15.00/20', subject: 'Structure', exam: 'Test', label: 'L - Structure - Test', date: '2026-09-25' }], perso);
 eq(m.length, 2); eq(m.find((n) => n.subject === 'Gestion').grade, '13.50/20'); eq(m.find((n) => n.subject === 'Structure').grade, '15.00/20');
 console.log('ecam OK');
+
+// Note ajoutée à la main puis saisie par le prof des semaines après : pas de doublon
+{
+  const real = { grade: '14,80/20', subject: 'Structure', exam: 'CC', label: 'L - Structure - CC', date: '2026-11-16' };
+  const out = mergeManual([real], [{ id: 'a', subject: 'Structure', exam: 'QCM', date: '2026-09-23', grade: '14.80/20' }]);
+  if (out.length !== 1) throw new Error('doublon note manuelle');
+  const fixed = mergeManual([{ ...real, grade: 'AJ/20' }], [{ id: 'b', replaces: real.label, grade: '14.00/20' }]);
+  if (fixed[0].perso !== 'b') throw new Error('correction non supprimable');
+  console.log('notes manuelles OK');
+}

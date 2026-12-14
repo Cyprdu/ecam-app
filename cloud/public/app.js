@@ -15,7 +15,7 @@ let showDone = false;
 
 // ---------- Réseau ----------
 // Ces écritures peuvent attendre le retour du réseau (renvoi sans risque : même identifiant, même contenu)
-const canQueue = (method, path) => (method === 'POST' && (path === '/tasks' || path === '/budget/settings' || path === '/bible/progress' || path === '/tickets/used')) || (method === 'DELETE' && path.startsWith('/tasks/'));
+const canQueue = (method, path) => (method === 'POST' && (path === '/tasks' || path === '/budget/settings' || path === '/bible/progress' || path === '/tickets/used' || path === '/perso' || path === '/cine/favoris' || path === '/cine/cinemas')) || (method === 'DELETE' && (path.startsWith('/tasks/') || path.startsWith('/perso/')));
 function queueWrite(path, { method, json }) {
   store.set('budgetQueue', JSON.stringify([...budgetQueue(), { call: { path, method, json } }]));
   if (path.startsWith('/tasks')) {
@@ -171,6 +171,7 @@ function openSheet(html, onMount) {
   sh.style.transition = sh.style.transform = sh.style.opacity = bd.style.transition = bd.style.opacity = '';
   sh.innerHTML = html; sh.hidden = false; bd.hidden = false; sh.scrollTop = 0;
   nativeTabs({ hidden: true });
+  jarvisSheet(true);
   onMount?.(sh);
 }
 function closeSheet() {
@@ -180,6 +181,7 @@ function closeSheet() {
   const gen = sheetGen;
   sh.classList.add('closing'); bd.classList.add('closing');
   nativeTabs({ hidden: !KEY });
+  jarvisSheet(false);
   if (sheetDocked()) { sh.style.transition = 'transform .3s cubic-bezier(.32, .72, 0, 1)'; sh.style.transform = 'translateY(100%)'; } else { sh.style.transition = 'opacity .2s'; sh.style.opacity = 0; }
   bd.style.transition = 'opacity .3s'; bd.style.opacity = 0;
   setTimeout(() => { if (gen === sheetGen) { sh.hidden = bd.hidden = true; sh.classList.remove('closing'); bd.classList.remove('closing'); sh.style.transition = sh.style.transform = sh.style.opacity = bd.style.transition = bd.style.opacity = ''; } }, 300);
@@ -322,9 +324,10 @@ function dayPane(day) {
   const items = dayItems.length ? `<div class="section-title">Ce jour-là</div><div class="list">${dayItems.map(reminderRow).join('')}</div>` : '';
   const vac = !evs.length && vacationOf(day);
   const alarm = alarmLine(day);
-  if (vac) return `<div class="empty vacation"><div class="vac-sun">${icon('sun')}</div><b>${vac[2]}</b><div class="note">Du ${longDay(vac[0])} au ${longDay(vac[1])}<br>Reprise le ${longDay(addDays(vac[1], 1))}</div></div>${items}`;
-  return `${alarm}${evs.length ? evs.map((e) => eventCard(e)).join('') : `<div class="empty">${icon('calendar')}<div>Aucun cours ce jour-là${day < (S.events[0]?.start || '') ? '<br><span class="note">Le calendrier ECAM ne contient pas les cours d’avant le ' + dFmt(S.events[0].start, { day: 'numeric', month: 'long' }) + '.</span>' : ''}</div></div>`}
-    ${items}`;
+  const mine = dayCards(day, evs);
+  if (vac) return `<div class="empty vacation"><div class="vac-sun">${icon('sun')}</div><b>${vac[2]}</b><div class="note">Du ${longDay(vac[0])} au ${longDay(vac[1])}<br>Reprise le ${longDay(addDays(vac[1], 1))}</div></div>${mine}${items}${persoAdd(day)}`;
+  return `${alarm}${evs.length ? mine : `<div class="empty ${mine ? 'small' : ''}">${mine ? '' : icon('calendar')}<div>Aucun cours ce jour-là${day < (S.events[0]?.start || '') ? '<br><span class="note">Le calendrier ECAM ne contient pas les cours d’avant le ' + dFmt(S.events[0].start, { day: 'numeric', month: 'long' }) + '.</span>' : ''}</div></div>${mine}`}
+    ${items}${persoAdd(day)}`;
 }
 const panes = () => [-1, 0, 1].map((n) => `<div class="pane">${dayPane(addDays(selDay, n))}</div>`).join('');
 
@@ -332,9 +335,9 @@ function vAgenda() {
   const today = todayStr();
   const start = schoolStart();
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // lundi
-  const last = S.events.length ? S.events[S.events.length - 1].start.slice(0, 10) : today;
+  const last = [S.events.length ? S.events[S.events.length - 1].start.slice(0, 10) : today, ...persoItems().filter((x) => !x.weekly).map((x) => x.day)].sort().pop();
   const end = new Date(Math.max(Date.parse(last), Date.now()) + 14 * 864e5);
-  const daysWithEv = new Set(S.events.map((e) => e.start.slice(0, 10)));
+  const daysWithEv = new Set([...S.events.map((e) => e.start.slice(0, 10)), ...persoItems().filter((x) => !x.weekly).map((x) => x.day)]);
   let strip = '';
   for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
     const ds = d.toLocaleDateString('sv-SE');
@@ -754,7 +757,7 @@ function vNote(id) {
   const others = notes.filter((x) => x !== n);
   const subjWith = noteAvg(same), subjWithout = noteAvg(same.filter((x) => x !== n));
   const ef = S.ecam?.report?.effects?.[`${n.label}|${n.date}`];
-  const delBtn = n.perso ? `<button class="btn danger" id="del-note" style="margin-top:18px">${icon('trash')}Supprimer cette note ajoutée à la main</button>` : '';
+  const delBtn = n.perso ? `<button class="btn danger" id="del-note" style="margin-top:18px">${icon('trash')}${n.replaces || n.official ? 'Supprimer cette correction faite à la main' : 'Supprimer cette note ajoutée à la main'}</button>` : '';
   const ue = S.ecam?.report?.modules.find((u) => u.ecs.some((x) => x.notes.some((y) => y.label === n.label && y.date === n.date)));
   const [genWithout, genWith] = ef ? ef.general : [generalAvg(others), generalAvg(notes)];
   const bar = (v, label, c) => `<div class="cmp"><span>${label}</span><div class="track-bar"><i class="${c}" style="width:${Math.max(2, (v / max) * 100)}%"></i></div><b>${fmt2(v)}</b></div>`;
@@ -785,7 +788,7 @@ function vNote(id) {
 
 // ---------- ECAM (soldes, liens, réglages) ----------
 function vEcam() {
-  if (!S.ecamUser) return vConnect('ECAM', 'Intranet, impression, bar') + `<div style="margin-top:20px"><a class="btn secondary" href="#reglages">${icon('settings')}Réglages de l’app</a></div>` + dailyTools();
+  if (!S.ecamUser) return vConnect('ECAM', 'Intranet, impression, bar') + `<div style="margin-top:20px"><a class="btn secondary" href="#reglages">${icon('settings')}Réglages de l’app</a></div>` + (JARVIS ? '' : dailyTools() + `<div class="list" style="margin-top:20px"><button type="button" class="row" data-open-clock><span class="lead">${icon('clock')}</span><div class="grow"><div class="t">Horloge de nuit</div><div class="s">Plein écran noir, réveil en douceur</div></div>${icon('chevron-right', 'chev')}</button></div>`);
   const e = S.ecam || {};
   const bar = e.bar || {};
   return `<div class="head"><div><h1>ECAM</h1><div class="sub">${e.at ? 'Mis à jour ' + ago(e.at) : ''}</div></div>
@@ -799,7 +802,7 @@ function vEcam() {
       ${[['mail', 'Messagerie', 'https://espace.ecam.fr/group/tools/mail'], ['book', 'Moodle', 'https://moodle.ecam.fr/'], ['grid', 'Espace intranet', 'https://espace.ecam.fr/'], ['user', 'Trombinoscope', 'https://espace.ecam.fr/group/tools/trombinoscope']]
         .map(([ic, t, u]) => `<a class="row" href="${u}" target="_blank" rel="noopener"><span class="lead">${icon(ic)}</span><div class="grow"><div class="t">${t}</div></div>${icon('external', 'chev')}</a>`).join('')}
     </div>
-    ${bar.history?.length ? `<div class="section-title"><span>Bar — dernières opérations</span><span style="text-transform:none;letter-spacing:0">Solde ${money(bar.balance)}</span></div><div class="list">${barRows(bar)}</div>` : ''}` + dailyTools();
+    ${bar.history?.length ? `<div class="section-title"><span>Bar — dernières opérations</span><span style="text-transform:none;letter-spacing:0">Solde ${money(bar.balance)}</span></div><div class="list">${barRows(bar)}</div>` : ''}` + (JARVIS ? '' : dailyTools() + `<div class="list" style="margin-top:20px"><button type="button" class="row" data-open-clock><span class="lead">${icon('clock')}</span><div class="grow"><div class="t">Horloge de nuit</div><div class="s">Plein écran noir, réveil en douceur</div></div>${icon('chevron-right', 'chev')}</button></div>`);
 }
 
 // Bar : le site affiche les achats en positif et les recharges en négatif → on inverse (recharge +10 €, boisson −1 €)
@@ -1321,11 +1324,12 @@ async function syncPending(announce) {
   await NATIVE.retry({ uploadUrl: await linkFor('upload') }).catch(() => {}); // relance tout ce qui n'est pas parti
   const before = nativePending.length;
   nativePending = ((await NATIVE.pending().catch(() => ({}))).items || []);
-  if (announce && nativePending.length) toast(`${nativePending.length} envoi(s) gardé(s) sur l’iPhone : envoi en cours`, 4000);
+  const going = nativePending.filter((p) => p.sending).length;
+  if (announce && nativePending.length) toast(going ? `${going} envoi(s) en cours depuis l’iPhone` : `${nativePending.length} envoi(s) en attente sur l’iPhone : détail dans Réglages`, 4000);
   if (before !== nativePending.length && location.hash === '#reglages') render(false);
 }
 const pendingSection = () => (NATIVE?.pending ? `<div class="section-title">Sur cet iPhone</div>
-    <div class="list">${nativePending.length ? nativePending.map((p) => `<div class="row"><span class="lead">${icon(/\.m4a$|^Cours /.test(p.name) ? 'mic' : 'file')}</span><div class="grow"><div class="t">${esc(p.name.replace(/^[0-9A-F]{8}-/, ''))}</div><div class="s">${size(p.size)} · ${p.sending ? 'envoi en cours' : 'en attente d’envoi'}</div></div></div>`).join('')
+    <div class="list">${nativePending.length ? nativePending.map((p) => `<div class="row"><span class="lead">${icon(/\.m4a$|^Cours /.test(p.name) ? 'mic' : 'file')}</span><div class="grow"><div class="t">${esc(p.name.replace(/^[0-9A-F]{8}-/, ''))}</div><div class="s">${size(p.size)} · ${p.sending ? `envoi en cours${p.progress ? ' · ' + Math.round(p.progress * 100) + ' %' : ''}` : p.error ? esc(p.error) : /refusé/.test(p.name) ? 'bloqué : installe le dernier ECAM.ipa pour le renvoyer' : 'en attente d’envoi'}</div></div></div>`).join('')
       : `<div class="row"><span class="lead">${icon('check')}</span><div class="grow"><div class="t">Tout est envoyé</div><div class="s">Un enregistrement reste sur l’iPhone tant que le serveur ne l’a pas reçu</div></div></div>`}</div>
     ${nativePending.length ? `<div style="margin-top:10px"><button class="btn secondary" id="retry-pending">Renvoyer maintenant</button></div>` : ''}
     ${sharedWaiting ? `<div style="margin-top:10px"><button class="btn" id="file-shared">Ranger ${sharedWaiting} document${sharedWaiting > 1 ? 's' : ''} reçu${sharedWaiting > 1 ? 's' : ''}</button></div>` : ''}` : '');
@@ -1576,7 +1580,7 @@ if (NATIVE) document.documentElement.classList.add('native');
 // Barre d'onglets native iPhone (Liquid Glass) : remplace la barre web quand l'app installée la propose
 const NTABS = !!NATIVE?.tabs;
 if (NTABS) document.documentElement.classList.add('native-tabs');
-function nativeTabs(o) { if (NTABS) NATIVE.tabs(o).catch(() => {}); }
+function nativeTabs(o) { if (NTABS) NATIVE.tabs(JARVIS_SOLO ? { ...o, hidden: true } : o).catch(() => {}); } // Jarvis : une app seule n'a pas les onglets ECAM
 window.nativeTab = (t) => { if (location.hash === '#' + t) view.scrollTo({ top: 0, behavior: 'smooth' }); else location.hash = '#' + t; }; // retoucher l'onglet : remonter en haut
 const nativeTheme = () => {
   const t = store.get('theme') || 'auto';
@@ -2064,7 +2068,8 @@ function bindBudget(root) {
 const dailyTools = () => {
   const s = budgetNow();
   return '<div class="section-title">Au quotidien</div><div class="list"><a class="row" href="#budget"><span class="lead">' + icon('wallet') + '</span><div class="grow"><div class="t">Gestion budget étudiant</div><div class="s">' + (s.todayLeft >= 0 ? 'Il te reste ' + euro(s.todayLeft) + ' aujourd’hui' : 'Dépassé de ' + euro(-s.todayLeft) + ' aujourd’hui') + '</div></div>' + icon('chevron-right', 'chev') + '</a></div>'
-    + (S.tickets?.length ? '<div class="section-title">Cinéma</div><div class="list"><a class="row" href="#cinema"><span class="lead">' + icon('ticket') + '</span><div class="grow"><div class="t">Billets Pathé</div><div class="s">' + S.tickets.length + (S.tickets.length > 1 ? ' billets valables' : ' billet valable') + '</div></div>' + icon('chevron-right', 'chev') + '</a></div>' : '');
+    + '<div class="section-title">Cinéma</div><div class="list"><a class="row" href="#films"><span class="lead">' + icon('film') + '</span><div class="grow"><div class="t">Films et séances</div><div class="s">Recherche, favoris, réservation</div></div>' + icon('chevron-right', 'chev') + '</a>'
+    + (S.tickets?.length ? '<a class="row" href="#cinema"><span class="lead">' + icon('ticket') + '</span><div class="grow"><div class="t">Billets Pathé</div><div class="s">' + S.tickets.length + (S.tickets.length > 1 ? ' billets valables' : ' billet valable') + '</div></div>' + icon('chevron-right', 'chev') + '</a>' : '') + '</div>';
 };
 
 // ---------- Routage ----------
@@ -2076,21 +2081,23 @@ function render(animate = true, anim) {
     $('#go').onclick = async () => { KEY = $('#key').value.trim(); store.set('key', KEY); render(); refresh(); };
     return;
   }
-  tabbar.hidden = false;
+  tabbar.hidden = JARVIS_SOLO;
   const [route, arg] = location.hash.slice(1).split('/').map(decodeURIComponent);
   if (route === 'agenda' && /^\d{4}-\d{2}-\d{2}$/.test(arg || '')) selDay = arg;
-  const tab = { cours: 'agenda', matiere: 'devoirs', matieres: 'devoirs', rappels: 'devoirs', reglages: 'ecam', budget: 'ecam', cinema: 'ecam', note: 'notes', fiche: null, doc: null, transcription: null }[route] ?? (route || 'agenda');
+  const tab = { cours: 'agenda', matiere: 'devoirs', matieres: 'devoirs', rappels: 'devoirs', reglages: 'ecam', budget: 'ecam', cinema: 'ecam', films: 'ecam', film: 'ecam', salle: 'ecam', note: 'notes', fiche: null, doc: null, transcription: null }[route] ?? (route || 'agenda');
   const wide = matchMedia('(min-width: 1024px)').matches;
   tabbar.querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (wide && route === 'reglages' ? 'reglages' : tab)));
   moveIndicator();
   if ($('#sheet').hidden) nativeTabs({ selected: tab, hidden: false });
   const prevScroll = view.scrollTop;
+  jarvisRoot();
   if (route === 'fiche') { if (animate) { vFiche(arg); view.scrollTop = 0; play('push'); } return; }
   if (route === 'doc' || route === 'transcription') { if (animate) { (route === 'doc' ? vDoc : vTranscript)(arg); view.scrollTop = 0; play('push'); } miniPlayer(); return; }
   try {
-    view.innerHTML = route === 'cours' ? vCours(arg) : route === 'matieres' ? vRappels('matieres') : route === 'assistant' ? vAssistant() : route === 'matiere' ? vMatiere(arg) : route === 'rappels' || route === 'devoirs' ? vRappels(arg) : route === 'notes' ? vNotes() : route === 'note' ? vNote(arg) : route === 'ecam' ? vEcam() : route === 'reglages' ? vReglages() : route === 'budget' ? vBudget(arg) : route === 'cinema' ? vCinema() : vAgenda();
-    if (animate) { play(/^(cours|matiere|reglages|note|budget)$/.test(route) ? 'push' : 'enter'); view.scrollTop = 0; } else { view.scrollTop = prevScroll; if (anim) play(anim); }
+    view.innerHTML = route === 'cours' ? vCours(arg) : route === 'matieres' ? vRappels('matieres') : route === 'assistant' ? vAssistant() : route === 'matiere' ? vMatiere(arg) : route === 'rappels' || route === 'devoirs' ? vRappels(arg) : route === 'notes' ? vNotes() : route === 'note' ? vNote(arg) : route === 'ecam' ? vEcam() : route === 'reglages' ? vReglages() : route === 'budget' ? vBudget(arg) : route === 'cinema' ? vCinema() : route === 'films' ? vFilms() : route === 'film' ? vFilm(arg) : route === 'salle' ? vSalle(arg) : route === 'spirituel' ? vSpirituel() : route === 'horloge' ? vHorloge() : vAgenda();
+    if (animate) { play(/^(cours|matiere|reglages|note|budget|films|film|salle)$/.test(route) ? 'push' : 'enter'); view.scrollTop = 0; } else { view.scrollTop = prevScroll; if (anim) play(anim); }
     bind(route, arg);
+    jarvisAfter(route);
   } catch (err) { // une page qui plante ne doit pas bloquer l'app : on l'explique et on propose de recharger
     console.error(err);
     view.innerHTML = `<div class="empty">${icon('x')}<div><b>Cette page n’a pas pu s’afficher</b><br><span class="note">${esc(err.message)}</span></div><button class="btn secondary" style="margin-top:14px" onclick="location.reload()">Recharger</button></div>`;
@@ -2213,6 +2220,10 @@ function bind(route, arg) {
   bindRows(view);
   bindCharts(view);
   if (route === 'budget') bindBudget(view);
+  if (route === 'spirituel') bindSpirituel();
+  if (route === 'films') bindFilms();
+  if (route === 'film') bindFilm(arg);
+  if (route === 'salle') bindSalle(arg);
   if (route === 'cours') bindPlayers(view, coursRecs);
   miniPlayer();
   if (route === 'agenda' || !route) { centerDay(); wheelDays(); pagerTouch(); }
@@ -2349,7 +2360,7 @@ let swipe = null;
 addEventListener('touchstart', (e) => {
   if (NATIVE) return; // dans l'app iPhone, c'est le geste natif d'iOS qui fait le retour
   const t = e.touches[0];
-  swipe = t.clientX < 24 && /^#(cours|matiere|fiche|reglages|note|doc|transcription|budget)/.test(location.hash) ? { x: t.clientX, y: t.clientY } : null;
+  swipe = t.clientX < 24 && !(e.target.closest?.('.rail')?.scrollLeft > 0) && /^#(cours|matiere|fiche|reglages|note|doc|transcription|budget|film|salle)/.test(location.hash) ? { x: t.clientX, y: t.clientY } : null;
 }, { passive: true });
 addEventListener('touchend', (e) => {
   const t = e.changedTouches[0];
@@ -2470,7 +2481,7 @@ const untilLabel = (d) => 'Valable jusqu’au ' + dFmt(d, { day: 'numeric', mont
 function vCinema() {
   const list = [...(S.tickets || [])].sort((x, y) => x.until.localeCompare(y.until));
   return '<a class="back" href="#ecam">' + icon('chevron-left') + 'ECAM</a><div class="head"><div><h1>Billets Pathé</h1><div class="sub">' + (list.length ? list.length + (list.length > 1 ? ' billets valables · touche un billet pour le scanner' : ' billet valable · touche-le pour le scanner') : 'Aucun billet') + '</div></div></div>'
-    + (list.length ? '<div class="wallet">' + list.map((t) => '<button class="pass" data-ticket="' + esc(t.code) + '"><div class="pass-top"><span class="pass-brand">Pathé</span><span class="pass-kind">' + esc(t.kind) + '</span></div><div class="pass-code">' + esc(t.code) + '</div><div class="pass-until">' + untilLabel(t.until) + '</div></button>').join('') + '</div>'
+    + (list.length ? '<div class="wallet">' + list.map((t) => '<button class="pass" data-ticket="' + esc(t.code) + '"><div class="pass-top"><span class="pass-brand">Pathé</span><span class="pass-kind">' + esc(t.kind) + '</span></div><div class="pass-code">' + esc(t.code) + '</div><div class="pass-until">' + untilLabel(t.until) + (persoItems().some((x) => x.ticket === t.code) ? ' · associé à une séance' : '') + '</div></button>').join('') + '</div>'
       : '<div class="empty">' + icon('ticket') + '<div>Tous tes billets ont été utilisés</div></div>');
 }
 document.addEventListener('click', (e) => {

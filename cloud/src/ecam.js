@@ -120,18 +120,20 @@ export async function syncEcam(env, notify) {
 }
 
 // ---------- Notes ajoutées à la main (kv « notes_perso ») ----------
-// { subject, exam, date, grade } : ajoutée tant que l'intranet n'a pas de note de la même matière à ±5 jours (pas de doublon)
+// { subject, exam, date, grade } : ajoutée tant que l'intranet n'a pas de note de la même matière à ±5 jours,
+// ni la même note dans la même matière à n'importe quelle date (le prof la saisit parfois des semaines après)
 // { replaces: label, grade, average? } : remplace une note non chiffrée (AJ, ABS…) tant que l'intranet ne donne pas de chiffre
 // (average : moyenne de classe recalculée avec cette note ; « average » marche aussi pour une note ajoutée)
 const numeric = (g) => !isNaN(parseFloat(String(g).replace(',', '.')));
 const days = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
+const sameGrade = (a, b) => numeric(a) && Math.abs(parseFloat(String(a).replace(',', '.')) - parseFloat(String(b).replace(',', '.'))) < 0.005;
 export function mergeManual(notes, manual) {
   const out = (notes || []).map((n) => {
     const fix = manual.find((m) => m.replaces === n.label);
-    return fix && !numeric(n.grade) ? { ...n, grade: fix.grade, average: fix.average || n.average, official: n.grade, manual: true } : n;
+    return fix && !numeric(n.grade) ? { ...n, grade: fix.grade, average: fix.average || n.average, official: n.grade, manual: true, perso: fix.id || null } : n;
   });
   for (const m of manual.filter((m) => !m.replaces)) {
-    if (out.some((n) => n.subject === m.subject && !n.manual && days(n.date, m.date) <= 5)) continue; // la vraie note est arrivée
+    if (out.some((n) => n.subject === m.subject && !n.manual && (days(n.date, m.date) <= 5 || sameGrade(n.grade, m.grade)))) continue; // la vraie note est arrivée
     out.push({ grade: m.grade, subject: m.subject, exam: m.exam, label: `${m.subject} - ${m.exam}`, weight: m.weight || '', average: m.average || '', teacher: '', date: m.date, manual: true, perso: m.id || null });
   }
   return out.sort((a, b) => b.date.localeCompare(a.date));

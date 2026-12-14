@@ -1,5 +1,5 @@
 # Projet Xcode décrit en texte : XcodeGen le génère sur le Mac de GitHub (pas besoin de Mac ici).
-name: ECAM
+name: Jarvis
 options:
   bundleIdPrefix: fr.cyprien
   deploymentTarget:
@@ -9,7 +9,7 @@ packages:
     url: https://github.com/ionic-team/capacitor-swift-pm.git
     from: 7.0.0   # à ajuster à la dernière version au moment de la phase 2
 targets:
-  ECAM:
+  Jarvis:
     type: application
     platform: iOS
     sources:
@@ -24,15 +24,31 @@ targets:
     info:
       path: native/App/Info.plist
       properties:
-        CFBundleDisplayName: ECAM
-        CFBundleShortVersionString: "1.0"
-        CFBundleVersion: "1"
+        CFBundleDisplayName: Jarvis
+        CFBundleShortVersionString: "2.0"
+        CFBundleVersion: "2"
         UILaunchScreen: {}
+        # jarvis://partage, jarvis://ecam… (Raccourcis, automatisations)
+        CFBundleURLTypes:
+          - CFBundleURLName: fr.cyprien.jarvis
+            CFBundleURLSchemes: [jarvis]
+        # Appui long sur l'icône Jarvis
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: fr.cyprien.jarvis.partage
+            UIApplicationShortcutItemTitle: Partage
+            UIApplicationShortcutItemSubtitle: iPhone ⇄ PC
+            UIApplicationShortcutItemIconSymbolName: arrow.up.arrow.down
+          - UIApplicationShortcutItemType: fr.cyprien.jarvis.ecam
+            UIApplicationShortcutItemTitle: ECAM
+            UIApplicationShortcutItemIconSymbolName: graduationcap.fill
+          - UIApplicationShortcutItemType: fr.cyprien.jarvis.horloge
+            UIApplicationShortcutItemTitle: Horloge de nuit
+            UIApplicationShortcutItemIconSymbolName: moon.stars.fill
         NSMicrophoneUsageDescription: "Pour enregistrer tes cours (ils sont transcrits et transformés en fiches)."
         UIBackgroundModes: [audio, fetch]
         NSSupportsLiveActivities: true
         NSAlarmKitUsageDescription: "Pour te réveiller automatiquement avant ton premier cours."
-        UIFileSharingEnabled: true                 # enregistrements visibles dans Fichiers › Sur mon iPhone › ECAM
+        UIFileSharingEnabled: true                 # enregistrements visibles dans Fichiers › Sur mon iPhone › Jarvis
         LSSupportsOpeningDocumentsInPlace: true
         # « Partager › ECAM » depuis Fichiers, Mail, Safari… : n'importe quel document
         CFBundleDocumentTypes:
@@ -42,7 +58,8 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight] # paysage : seulement l'horloge (EcamViewController)
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: fr.cyprien.ecam
+      PRODUCT_BUNDLE_IDENTIFIER: fr.cyprien.ecam   # inchangé : Jarvis remplace l'app ECAM en gardant ses données
+      PRODUCT_NAME: Jarvis
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       TARGETED_DEVICE_FAMILY: "1,2"
       CODE_SIGNING_ALLOWED: NO   # SideStore signe l'app à l'installation
@@ -51,8 +68,9 @@ targets:
         product: Capacitor
       - package: Capacitor
         product: Cordova
-      - target: ECAMWidget
-  ECAMWidget:
+      - target: JarvisWidget
+      - target: JarvisShare
+  JarvisWidget:
     type: app-extension
     platform: iOS
     sources:
@@ -61,12 +79,32 @@ targets:
     info:
       path: native/Widget/Info.plist
       properties:
-        CFBundleDisplayName: ECAM
-        CFBundleShortVersionString: "1.0"
-        CFBundleVersion: "1"
+        CFBundleDisplayName: Jarvis
+        CFBundleShortVersionString: "2.0"
+        CFBundleVersion: "2"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: fr.cyprien.ecam.widget
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: WIDGET_EXTENSION
+      CODE_SIGNING_ALLOWED: NO
+  # « Partager › Jarvis » : envoie au PC ce qui est partagé depuis n'importe quelle app
+  JarvisShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - native/Share
+    info:
+      path: native/Share/Info.plist
+      properties:
+        CFBundleDisplayName: Jarvis
+        CFBundleShortVersionString: "2.0"
+        CFBundleVersion: "2"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule: TRUEPREDICATE
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: fr.cyprien.ecam.share
       CODE_SIGNING_ALLOWED: NO

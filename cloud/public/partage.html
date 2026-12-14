@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Partage">
+<meta name="theme-color" content="#f2f4f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<title>Partage</title>
+<link rel="manifest" href="/partage.webmanifest">
+<link rel="icon" href="/partage-192.png">
+<link rel="apple-touch-icon" href="/partage-192.png">
+<link rel="stylesheet" href="/partage.css">
+</head>
+<body>
+<main id="app">
+  <header class="top">
+    <button type="button" class="home" id="home" hidden aria-label="Retour à Jarvis"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>Jarvis</button>
+    <div class="title-row">
+      <h1>Partage</h1>
+      <span class="live" id="live" title="Connexion en direct"><i></i><span id="live-t">Connexion…</span></span>
+    </div>
+    <p class="sub" id="sub">Entre ton iPhone et ton PC, en un instant.</p>
+  </header>
+
+  <section class="login card" id="login" hidden>
+    <p>Entre la clé de ton app ECAM (la même que pour te connecter à l'app).</p>
+    <input id="key" type="password" autocomplete="current-password" placeholder="Clé de l'app">
+    <button type="button" class="btn" id="key-go">Continuer</button>
+  </section>
+
+  <section id="main" hidden>
+    <div class="send card" id="drop">
+      <textarea id="text" rows="2" placeholder="Écris, colle (Ctrl+V) ou glisse des fichiers ici…" enterkeyhint="send"></textarea>
+      <div class="send-row">
+        <button type="button" class="chip" id="paste"><svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>Presse-papier</button>
+        <label class="chip"><svg viewBox="0 0 24 24"><path d="M21.4 11.1 12.2 20.3a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>Fichiers<input type="file" id="files" multiple hidden></label>
+        <button type="button" class="btn send-btn" id="send" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Envoyer</button>
+      </div>
+      <div class="progress" id="progress" hidden><i></i></div>
+    </div>
+
+    <div id="latest"></div>
+    <div class="section-title" id="hist-title" hidden><span>Récents</span><button type="button" class="link" id="clear">Tout effacer</button></div>
+    <div class="list" id="list"></div>
+    <p class="foot" id="foot"></p>
+  </section>
+</main>
+<div class="toast" id="toast" hidden></div>
+<div class="dropping" id="dropping" hidden><div>Lâche pour envoyer</div></div>
+<script src="/partage.js"></script>
+</body>
+</html>
