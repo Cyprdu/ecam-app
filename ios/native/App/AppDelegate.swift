@@ -1,6 +1,7 @@
 import UIKit
 import Capacitor
 import UserNotifications
+import BackgroundTasks
 
 // Démarrage de Jarvis : l'écran d'accueil (Jarvis.swift), qui ouvre ECAM et les autres apps (EcamViewController).
 @main
@@ -13,6 +14,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         window?.makeKeyAndVisible()
         JarvisCenter.shared.preload()
         UNUserNotificationCenter.current().delegate = self
+        // Cinéma (Mon Ciné) : surveillance des films suivis en arrière-plan
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Veille.id, using: nil) { task in
+            Task { @MainActor in
+                Veille.planifier()
+                await Veille.run(Store.shared)
+                task.setTaskCompleted(success: true)
+            }
+        }
         LiveActivity.end()                 // au démarrage rien n'enregistre : on retire un affichage resté d'avant
         Recorder.recoverInterrupted()      // enregistrement interrompu (app tuée, plantage) → réassemblé et envoyé
         Uploader.shared.resumePending()    // envois annulés ou échoués → relancés
@@ -38,10 +47,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     func applicationDidBecomeActive(_ application: UIApplication) {
         Recorder.recoverInterrupted()
         Uploader.shared.resumePending()
+        if Accueil.shared.ready && Veille.derniere < .now.addingTimeInterval(-1200) { Task { await Veille.run(Store.shared) } }
     }
 
     func applicationDidEnterBackground(_ application: UIApplication) {
         Uploader.shared.handOver()
+        if Accueil.shared.ready { Veille.planifier() }
     }
 
     // Fermée depuis le sélecteur d'apps pendant un enregistrement : on finalise la tranche en cours (fichier lisible),
@@ -62,13 +73,18 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
     // Toucher un rappel : ouvre la bonne page de l'app (userInfo["url"] = « /#cours/… », « /#devoirs »)
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if response.notification.request.content.userInfo["film"] != nil { // rappel Mon Ciné : ouvre la fiche du film
+            await Avis.shared.userNotificationCenter(center, didReceive: response)
+            await MainActor.run { JarvisCenter.shared.open(.cinema) }
+            return
+        }
         guard let path = response.notification.request.content.userInfo["url"] as? String,
               let hash = path.split(separator: "#", maxSplits: 1).last, path.contains("#") else { return }
         let js = "location.hash = \(String(reflecting: "#" + hash))"
         await MainActor.run {
             JarvisCenter.shared.open(.ecam) { vc in
-                // ponytail: petit délai fixe pour laisser la page se charger au démarrage à froid
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { vc.webView?.evaluateJavaScript(js) }
+                // petit délai fixe pour laisser la page se charger au démarrage à froid
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { (vc as? EcamViewController)?.webView?.evaluateJavaScript(js) }
             }
         }
     }

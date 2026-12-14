@@ -1,14 +1,14 @@
-/* Partage — même esprit que l'app ECAM : iOS « inset grouped », clair et sombre */
+/* Partage — sobre et monochrome, comme l'accueil Jarvis : noir et blanc, sans dégradé ni ombre */
 :root {
-  --bg: #f2f4f8; --card: #ffffff; --text: #0d1017; --muted: #6b7280; --line: rgba(13, 16, 23, .08);
-  --accent: #0a84ff; --accent2: #30c8e8; --ok: #30a46c; --danger: #e5484d; --shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(15, 30, 60, .06);
+  --bg: #f4f4f4; --card: #ffffff; --text: #111111; --muted: #777777; --line: rgba(0, 0, 0, .08);
+  --accent: #111111; --on-accent: #ffffff; --ok: #111111; --danger: #e5484d; --shadow: none;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) {
-  --bg: #0b0d12; --card: #161a22; --text: #f3f5f9; --muted: #8b93a3; --line: rgba(255,255,255,.08);
-  --accent: #3b9bff; --shadow: none; color-scheme: dark;
+  --bg: #000000; --card: #171717; --text: #f2f2f2; --muted: #8c8c8c; --line: rgba(255,255,255,.08);
+  --accent: #f2f2f2; --on-accent: #000000; --ok: #f2f2f2; --shadow: none; color-scheme: dark;
 } }
-:root[data-theme=dark] { --bg: #0b0d12; --card: #161a22; --text: #f3f5f9; --muted: #8b93a3; --line: rgba(255,255,255,.08); --accent: #3b9bff; --shadow: none; color-scheme: dark; }
+:root[data-theme=dark] { --bg: #000000; --card: #171717; --text: #f2f2f2; --muted: #8c8c8c; --line: rgba(255,255,255,.08); --accent: #f2f2f2; --on-accent: #000000; --ok: #f2f2f2; --shadow: none; color-scheme: dark; }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
@@ -22,12 +22,11 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .home { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-size: 17px; margin: 0 0 6px -6px; padding: 4px 6px; }
 .home svg { width: 22px; height: 22px; stroke-width: 2.4; }
 .title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-h1 { font-size: 34px; letter-spacing: -.02em; margin: 0; font-weight: 750; }
+h1 { font-size: 30px; letter-spacing: -.01em; margin: 0; font-weight: 600; }
 .sub { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
 .live { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); background: var(--card); border-radius: 99px; padding: 6px 11px; box-shadow: var(--shadow); white-space: nowrap; }
 .live i { width: 8px; height: 8px; border-radius: 50%; background: #9aa1ad; }
-.live.on i { background: #34c759; box-shadow: 0 0 0 0 rgba(52,199,89,.5); animation: pulse 2.4s ease-out infinite; }
-@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(52,199,89,.45); } 70%, 100% { box-shadow: 0 0 0 8px rgba(52,199,89,0); } }
+.live.on i { background: #34c759; }
 
 .card { background: var(--card); border-radius: 18px; box-shadow: var(--shadow); }
 .login { padding: 18px; display: grid; gap: 12px; }
@@ -43,15 +42,15 @@ input, textarea { font: inherit; font-size: 16px; color: var(--text); background
 .chip svg { width: 17px; height: 17px; }
 .chip:active, .btn:active, .mini:active { transform: scale(.96); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 11px 16px; border-radius: 13px; font-weight: 650; font-size: 15px; background: var(--bg); transition: transform .12s ease, opacity .2s, background .2s; }
-.btn.primary, .send-btn { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; }
+.btn.primary, .send-btn { background: var(--accent); color: var(--on-accent); }
 .send-btn { margin-left: auto; padding: 9px 15px; border-radius: 99px; }
 .send-btn:disabled { opacity: .35; cursor: default; }
-.btn.done { background: var(--ok) !important; color: #fff; }
+.btn.done { background: var(--ok) !important; color: var(--on-accent); }
 .progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
-.progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .2s; }
+.progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 
 .hero { margin-top: 16px; padding: 14px 16px 16px; animation: rise .35s cubic-bezier(.2, .8, .2, 1); }
-.hero.incoming { outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.hero.incoming { outline: 1px solid var(--line); }
 @keyframes rise { from { transform: translateY(8px) scale(.985); opacity: 0; } }
 .meta { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; font-weight: 550; }
 .meta svg { width: 16px; height: 16px; }
@@ -65,7 +64,7 @@ input, textarea { font: inherit; font-size: 16px; color: var(--text); background
 .url { display: flex; align-items: center; gap: 10px; color: var(--accent); text-decoration: none; word-break: break-all; font-weight: 550; }
 .pic { display: block; max-width: 100%; max-height: 52vh; border-radius: 12px; margin: 0 auto; background: var(--bg); }
 .fileline { display: flex; align-items: center; gap: 12px; }
-.fileline svg { width: 34px; height: 34px; stroke-width: 1.5; color: var(--accent); }
+.fileline svg { width: 34px; height: 34px; stroke-width: 1.5; color: var(--muted); }
 .fileline span { display: grid; min-width: 0; }
 .fileline b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fileline small { color: var(--muted); }
@@ -73,7 +72,7 @@ input, textarea { font: inherit; font-size: 16px; color: var(--text); background
 .acts .btn { flex: 1; }
 
 .empty { margin-top: 16px; padding: 28px 22px; display: grid; justify-items: center; text-align: center; gap: 6px; color: var(--muted); }
-.empty svg { width: 30px; height: 30px; color: var(--accent); margin-bottom: 4px; }
+.empty svg { width: 30px; height: 30px; color: var(--muted); margin-bottom: 4px; }
 .empty b { color: var(--text); }
 
 .section-title { display: flex; justify-content: space-between; align-items: baseline; margin: 26px 16px 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
@@ -90,7 +89,7 @@ input, textarea { font: inherit; font-size: 16px; color: var(--text); background
 .thumb { width: 30px; height: 30px; object-fit: cover; border-radius: 7px; flex: none; }
 .row-acts { display: flex; gap: 4px; }
 .mini { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: var(--bg); color: var(--accent); transition: transform .12s ease; }
-.mini.primary { background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
+.mini.primary { background: var(--accent); color: var(--on-accent); }
 .mini.ghost { background: none; color: var(--muted); }
 .mini.done { color: var(--ok); }
 .mini svg { width: 18px; height: 18px; }
@@ -99,7 +98,7 @@ input, textarea { font: inherit; font-size: 16px; color: var(--text); background
 .foot .link { font-size: 13px; }
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%); background: rgba(20, 22, 28, .92); color: #fff; padding: 11px 16px; border-radius: 14px; font-size: 14px; font-weight: 550; max-width: calc(100% - 32px); text-align: center; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: opacity .25s, transform .25s; z-index: 10; }
 .toast.out { opacity: 0; transform: translate(-50%, 6px); }
-.dropping { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); backdrop-filter: blur(4px); z-index: 9; pointer-events: none; }
+.dropping { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.35); backdrop-filter: blur(4px); z-index: 9; pointer-events: none; }
 .dropping div { background: var(--card); padding: 18px 26px; border-radius: 18px; font-weight: 650; box-shadow: var(--shadow); border: 2px dashed var(--accent); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
-@media (hover: hover) { .chip:hover, .btn:hover { filter: brightness(.97); } .mini:hover { background: color-mix(in srgb, var(--accent) 12%, var(--card)); } }
+@media (hover: hover) { .chip:hover, .btn:hover { filter: brightness(.97); } .mini:not(.primary):hover { background: var(--line); } }

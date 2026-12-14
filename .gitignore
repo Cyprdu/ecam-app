@@ -12,3 +12,4 @@ ios/*.xcodeproj/
 ios/Payload/
 *.ipa
 liens/
+ios/moncine/

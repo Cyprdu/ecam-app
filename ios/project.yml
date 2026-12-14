@@ -3,7 +3,7 @@ name: Jarvis
 options:
   bundleIdPrefix: fr.cyprien
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "26.0"   # Mon Ciné (Cinéma) demande iOS 26
 packages:
   Capacitor:
     url: https://github.com/ionic-team/capacitor-swift-pm.git
@@ -21,12 +21,15 @@ targets:
       - path: native/Resources/capacitor.config.json
         buildPhase: resources
       - native/Resources/Assets.xcassets
+      # Cinéma = l'app Mon Ciné (github.com/Cyprdu/mon-cine), récupérée par la compilation GitHub
+      - path: moncine/App
+        excludes: [Assets.xcassets]
     info:
       path: native/App/Info.plist
       properties:
         CFBundleDisplayName: Jarvis
-        CFBundleShortVersionString: "2.0"
-        CFBundleVersion: "2"
+        CFBundleShortVersionString: "2.1"
+        CFBundleVersion: "3"
         UILaunchScreen: {}
         # jarvis://partage, jarvis://ecam… (Raccourcis, automatisations)
         CFBundleURLTypes:
@@ -46,6 +49,10 @@ targets:
             UIApplicationShortcutItemIconSymbolName: moon.stars.fill
         NSMicrophoneUsageDescription: "Pour enregistrer tes cours (ils sont transcrits et transformés en fiches)."
         UIBackgroundModes: [audio, fetch]
+        BGTaskSchedulerPermittedIdentifiers: [fr.cyprdu.moncine.veille]   # Mon Ciné : films suivis
+        NSCameraUsageDescription: "Pour scanner le QR code de tes billets et cartes de cinéma."
+        NSLocationWhenInUseUsageDescription: "Pour trier les cinémas du plus proche au plus loin. Ta position reste sur l’iPhone."
+        NSFaceIDUsageDescription: "Pour protéger tes billets et cartes prépayées."
         NSSupportsLiveActivities: true
         NSAlarmKitUsageDescription: "Pour te réveiller automatiquement avant ton premier cours."
         UIFileSharingEnabled: true                 # enregistrements visibles dans Fichiers › Sur mon iPhone › Jarvis

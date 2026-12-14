@@ -4,12 +4,12 @@ name: App iPhone
 on:
   workflow_dispatch:
   push:
-    paths: ['ios/**']
+    paths: ['ios/**', '.github/workflows/ios.yml']
 permissions:
   contents: write   # pour publier l'IPA dans la version « latest »
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -18,6 +18,12 @@ jobs:
           XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
           if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
           xcodebuild -version
+      - name: Mon Ciné (app Cinéma)
+        run: |
+          git clone --depth 1 https://github.com/Cyprdu/mon-cine.git ios/moncine
+          # dans Jarvis, c'est AppDelegate qui démarre l'app : on retire le point d'entrée de Mon Ciné
+          sed -i '' 's/^@main struct MonCineApp/struct MonCineApp/' ios/moncine/App/Home.swift
+          grep -q '^struct MonCineApp' ios/moncine/App/Home.swift
       - name: Projet Xcode
         run: brew install xcodegen && cd ios && xcodegen generate
       - name: Compilation

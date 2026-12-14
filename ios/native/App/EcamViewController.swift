@@ -5,11 +5,14 @@ import WebKit
 // Vue web Capacitor qui charge l'app ECAM (adresse dans Resources/capacitor.config.json)
 // et lui donne accès à l'enregistreur natif : window.Capacitor.Plugins.EcamRecorder.
 // Jarvis : une instance par app de l'accueil (ECAM, Budget, Cinéma…), qui dit à la page web quelle app elle est.
-class EcamViewController: CAPBridgeViewController, UITabBarDelegate {
+class EcamViewController: CAPBridgeViewController, UITabBarDelegate, JarvisScreen {
     static let site = "https://ecam-app.cyprien-veyret.workers.dev"
     private(set) var app: JarvisApp = .ecam
     /// Page racine de l'app, sans feuille ouverte : le glissement depuis le bord ramène à l'accueil Jarvis
     private(set) var atRoot = true
+
+    // Retour à l'accueil seulement depuis le bord gauche ou le haut, et à la racine de l'app : ailleurs on fait défiler la page
+    func allowsHomeSwipe(at point: CGPoint) -> Bool { atRoot && (point.x < 60 || point.y < 150) }
 
     convenience init(app: JarvisApp) {
         self.init(nibName: nil, bundle: nil)

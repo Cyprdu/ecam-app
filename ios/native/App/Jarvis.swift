@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 // Jarvis : un écran d'accueil façon iPhone qui ouvre chaque fonctionnalité comme une app.
-// Chaque app est une vue web (EcamViewController) gardée en mémoire après la première ouverture,
-// comme une app en arrière-plan : la rouvrir est instantané. Toutes partagent les mêmes données (clé, agenda…).
+// Les apps web (ECAM, Budget…) sont des EcamViewController ; Cinéma est l'app native Mon Ciné (CineController).
+// Chaque app reste en mémoire après la première ouverture : la rouvrir est instantané.
 
 enum JarvisApp: String, CaseIterable, Identifiable {
     case ecam, budget, cinema, partage, horloge, spirituel
@@ -23,24 +23,12 @@ enum JarvisApp: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .ecam: return "graduationcap.fill"
+        case .ecam: return "graduationcap"
         case .budget: return "eurosign"
-        case .cinema: return "popcorn.fill"
+        case .cinema: return "film"
         case .partage: return "arrow.up.arrow.down"
-        case .horloge: return "moon.stars.fill"
-        case .spirituel: return "book.closed.fill"
-        }
-    }
-
-    // Dégradé de l'icône, du haut vers le bas
-    var colors: [UIColor] {
-        switch self {
-        case .ecam: return [UIColor(hex: 0xFFA552), UIColor(hex: 0xE8590C)]
-        case .budget: return [UIColor(hex: 0x4ADE9B), UIColor(hex: 0x0E9F6E)]
-        case .cinema: return [UIColor(hex: 0xFF6B7A), UIColor(hex: 0xC2183F)]
-        case .partage: return [UIColor(hex: 0x38D3F2), UIColor(hex: 0x0A6CFF)]
-        case .horloge: return [UIColor(hex: 0x4B4FA8), UIColor(hex: 0x15153A)]
-        case .spirituel: return [UIColor(hex: 0xFFD46B), UIColor(hex: 0xE59500)]
+        case .horloge: return "moon"
+        case .spirituel: return "book.closed"
         }
     }
 
@@ -50,9 +38,34 @@ enum JarvisApp: String, CaseIterable, Identifiable {
     var path: String? { self == .partage ? "/partage" : nil }
 }
 
-extension UIColor {
-    convenience init(hex: UInt32) {
-        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+/// Un écran ouvert depuis l'accueil (vue web ou app native)
+protocol JarvisScreen: UIViewController {
+    var app: JarvisApp { get }
+    /// Le glissement à cet endroit ramène à l'accueil (sinon : défilement, retour arrière…)
+    func allowsHomeSwipe(at point: CGPoint) -> Bool
+}
+
+// Mon Ciné (dépôt Cyprdu/mon-cine, ajouté à la compilation) dans Jarvis
+final class CineController: UIHostingController<AnyView>, JarvisScreen {
+    let app = JarvisApp.cinema
+
+    init() {
+        let store = Store.shared
+        super.init(rootView: AnyView(
+            Root().environment(store).environment(Position.shared).preferredColorScheme(.dark).tint(.or)
+                .task(priority: .background) { Disk.purge() }
+                .task { try? await Task.sleep(for: .seconds(6)); await Veille.run(store) }
+        ))
+        overrideUserInterfaceStyle = .dark
+    }
+
+    @MainActor required dynamic init?(coder: NSCoder) { fatalError("init(coder:) n'est pas utilisé") }
+
+    func allowsHomeSwipe(at point: CGPoint) -> Bool { point.y < 110 } // tirer vers le bas depuis le haut de l'écran
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if isBeingDismissed || presentingViewController == nil { JarvisCenter.shared.didClose(self) }
     }
 }
 
@@ -73,8 +86,8 @@ final class JarvisCenter: ObservableObject {
 
     @Published var info: JarvisInfo?
     weak var home: UIViewController?
-    private(set) weak var current: EcamViewController?
-    private var controllers: [JarvisApp: EcamViewController] = [:]
+    private(set) weak var current: (UIViewController & JarvisScreen)?
+    private var controllers: [JarvisApp: UIViewController & JarvisScreen] = [:]
     private var icons: [JarvisApp: JarvisIconView] = [:]
 
     private init() {
@@ -91,9 +104,9 @@ final class JarvisCenter: ObservableObject {
         return v
     }
 
-    func controller(for app: JarvisApp) -> EcamViewController {
+    func controller(for app: JarvisApp) -> UIViewController & JarvisScreen {
         if let vc = controllers[app] { return vc }
-        let vc = EcamViewController(app: app)
+        let vc: UIViewController & JarvisScreen = app == .cinema ? CineController() : EcamViewController(app: app)
         controllers[app] = vc
         return vc
     }
@@ -103,7 +116,7 @@ final class JarvisCenter: ObservableObject {
         controller(for: .ecam).loadViewIfNeeded()
     }
 
-    func open(_ app: JarvisApp, then done: ((EcamViewController) -> Void)? = nil) {
+    func open(_ app: JarvisApp, then done: ((UIViewController) -> Void)? = nil) {
         guard let home else { return }
         if let cur = current {
             if cur.app == app { done?(cur); return }
@@ -113,17 +126,12 @@ final class JarvisCenter: ObservableObject {
         if home.presentedViewController != nil { return } // une ouverture est déjà en cours
         let vc = controller(for: app)
         vc.modalPresentationStyle = .fullScreen
-        if #available(iOS 18.0, *) {
-            // Ouverture « zoom » depuis l'icône ; retour à l'accueil en glissant (bord gauche ou vers le bas depuis le haut)
-            let options = UIViewController.Transition.ZoomOptions()
-            options.interactiveDismissShouldBegin = { [weak vc] context in
-                guard let vc, vc.atRoot else { return false }
-                return context.location.x < 60 || context.location.y < 150 // pas au milieu de la page : on y fait défiler
-            }
-            vc.preferredTransition = .zoom(options: options) { [weak self] _ in self?.icons[app] }
-        } else {
-            vc.modalTransitionStyle = .crossDissolve
+        // Ouverture « zoom » depuis l'icône ; retour à l'accueil en glissant
+        let options = UIViewController.Transition.ZoomOptions()
+        options.interactiveDismissShouldBegin = { [weak vc] context in
+            vc?.allowsHomeSwipe(at: context.location) ?? false
         }
+        vc.preferredTransition = .zoom(options: options) { [weak self] _ in self?.icons[app] }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         current = vc
         home.present(vc, animated: true) { done?(vc) }
@@ -135,7 +143,7 @@ final class JarvisCenter: ObservableObject {
     }
 
     /// Appelé quand une app quitte l'écran (bouton « Jarvis », glissement, autre app ouverte)
-    func didClose(_ vc: EcamViewController) {
+    func didClose(_ vc: UIViewController) {
         if current === vc { current = nil }
     }
 
@@ -153,10 +161,10 @@ final class JarvisCenter: ObservableObject {
 }
 
 // ---------- Icône d'app (UIKit : sert aussi de point de départ à l'animation de zoom) ----------
+// Sobre : carré gris anthracite, pictogramme blanc fin, pas d'ombre ni de reflet.
 final class JarvisIconView: UIView {
     let app: JarvisApp
-    private let gradient = CAGradientLayer()
-    private let gloss = CAGradientLayer()
+    private let tile = UIView()
     private let symbol = UIImageView()
     private let badgeLabel = UILabel()
 
@@ -170,34 +178,19 @@ final class JarvisIconView: UIView {
 
     init(app: JarvisApp) {
         self.app = app
-        super.init(frame: CGRect(x: 0, y: 0, width: 62, height: 62))
+        super.init(frame: CGRect(x: 0, y: 0, width: 60, height: 60))
         isUserInteractionEnabled = false // le toucher est géré par SwiftUI
-        gradient.colors = app.colors.map(\.cgColor)
-        gradient.startPoint = CGPoint(x: 0.2, y: 0)
-        gradient.endPoint = CGPoint(x: 0.8, y: 1)
-        gradient.cornerCurve = .continuous
-        gradient.masksToBounds = true
-        layer.addSublayer(gradient)
-        gloss.colors = [UIColor.white.withAlphaComponent(0.28).cgColor, UIColor.white.withAlphaComponent(0).cgColor]
-        gloss.startPoint = CGPoint(x: 0.5, y: 0)
-        gloss.endPoint = CGPoint(x: 0.5, y: 0.55)
-        gloss.cornerCurve = .continuous
-        gloss.masksToBounds = true
-        layer.addSublayer(gloss)
+        tile.backgroundColor = UIColor(white: 0.12, alpha: 1)
+        tile.layer.cornerCurve = .continuous
+        tile.layer.borderColor = UIColor(white: 1, alpha: 0.08).cgColor
+        tile.layer.borderWidth = 0.5
+        addSubview(tile)
         symbol.tintColor = .white
-        symbol.contentMode = .scaleAspectFit
-        symbol.layer.shadowColor = UIColor.black.cgColor
-        symbol.layer.shadowOpacity = 0.18
-        symbol.layer.shadowRadius = 2
-        symbol.layer.shadowOffset = CGSize(width: 0, height: 1)
+        symbol.contentMode = .center
         addSubview(symbol)
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.35
-        layer.shadowRadius = 8
-        layer.shadowOffset = CGSize(width: 0, height: 4)
-        badgeLabel.backgroundColor = UIColor(hex: 0xFF3B30)
-        badgeLabel.textColor = .white
-        badgeLabel.font = .systemFont(ofSize: 14, weight: .semibold)
+        badgeLabel.backgroundColor = .white
+        badgeLabel.textColor = .black
+        badgeLabel.font = .systemFont(ofSize: 12, weight: .semibold)
         badgeLabel.textAlignment = .center
         badgeLabel.layer.masksToBounds = true
         badgeLabel.isHidden = true
@@ -208,18 +201,14 @@ final class JarvisIconView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let r = bounds.width * 0.225
-        gradient.frame = bounds
-        gradient.cornerRadius = r
-        gloss.frame = bounds
-        gloss.cornerRadius = r
-        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: r).cgPath
-        let config = UIImage.SymbolConfiguration(pointSize: bounds.width * 0.44, weight: .semibold)
-        symbol.image = UIImage(systemName: app.symbol, withConfiguration: config) ?? UIImage(systemName: "app.fill", withConfiguration: config)
-        symbol.frame = bounds.insetBy(dx: bounds.width * 0.2, dy: bounds.width * 0.2)
-        let size = CGSize(width: max(22, badgeLabel.intrinsicContentSize.width + 12), height: 22)
-        badgeLabel.frame = CGRect(x: bounds.width - size.width + 7, y: -7, width: size.width, height: size.height)
-        badgeLabel.layer.cornerRadius = 11
+        tile.frame = bounds
+        tile.layer.cornerRadius = bounds.width * 0.225
+        let config = UIImage.SymbolConfiguration(pointSize: bounds.width * 0.36, weight: .regular)
+        symbol.image = UIImage(systemName: app.symbol, withConfiguration: config) ?? UIImage(systemName: "app", withConfiguration: config)
+        symbol.frame = bounds
+        let size = CGSize(width: max(20, badgeLabel.intrinsicContentSize.width + 10), height: 20)
+        badgeLabel.frame = CGRect(x: bounds.width - size.width + 6, y: -6, width: size.width, height: size.height)
+        badgeLabel.layer.cornerRadius = 10
     }
 }
 
@@ -230,9 +219,9 @@ struct JarvisIcon: UIViewRepresentable {
 }
 
 // ---------- Écran d'accueil ----------
-final class HomeController: UIHostingController<HomeView> {
+final class HomeController: UIHostingController<JarvisHome> {
     init() {
-        super.init(rootView: HomeView(center: JarvisCenter.shared))
+        super.init(rootView: JarvisHome(center: JarvisCenter.shared))
         overrideUserInterfaceStyle = .dark
         JarvisCenter.shared.home = self
     }
@@ -246,38 +235,41 @@ final class HomeController: UIHostingController<HomeView> {
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.9 : 1)
-            .brightness(configuration.isPressed ? -0.08 : 0)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 
-struct HomeView: View {
+enum JarvisStyle {
+    static let card = Color(white: 0.09)
+    static let secondary = Color(white: 0.55)
+}
+
+struct JarvisHome: View {
     @ObservedObject var center: JarvisCenter
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
 
     var body: some View {
         ZStack {
-            Wallpaper()
+            Color.black.ignoresSafeArea()
             TimelineView(.everyMinute) { timeline in
                 VStack(alignment: .leading, spacing: 0) {
                     Header(now: timeline.date, saint: center.info?.saint)
-                        .padding(.top, 12)
-                    HStack(spacing: 14) {
+                        .padding(.top, 16)
+                    VStack(spacing: 8) {
                         Button { center.open(.ecam) } label: { NextCourseWidget(next: center.info?.next, now: timeline.date) }
                             .buttonStyle(PressStyle())
                         Button { center.open(.budget) } label: { BudgetWidget(budget: center.info?.budget) }
                             .buttonStyle(PressStyle())
                     }
-                    .frame(height: 158)
-                    .padding(.top, 26)
+                    .padding(.top, 28)
                     LazyVGrid(columns: columns, spacing: 22) {
                         ForEach(JarvisApp.allCases) { app in
                             Button { center.open(app) } label: { AppCell(app: app) }
                                 .buttonStyle(PressStyle())
                         }
                     }
-                    .padding(.top, 30)
+                    .padding(.top, 32)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 22)
@@ -293,42 +285,16 @@ struct HomeView: View {
 struct AppCell: View {
     let app: JarvisApp
     var body: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: 8) {
             JarvisIcon(app: app)
-                .frame(width: 62, height: 62)
+                .frame(width: 60, height: 60)
             Text(app.title)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white)
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(1)
-                .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
-    }
-}
-
-struct Wallpaper: View {
-    var body: some View {
-        ZStack {
-            LinearGradient(colors: [Color(red: 0.02, green: 0.03, blue: 0.09), Color(red: 0.04, green: 0.08, blue: 0.22), Color(red: 0.09, green: 0.05, blue: 0.18)],
-                           startPoint: .top, endPoint: .bottom)
-            Circle()
-                .fill(Color(red: 0.16, green: 0.62, blue: 1).opacity(0.45))
-                .frame(width: 360, height: 360)
-                .blur(radius: 110)
-                .offset(x: 140, y: -300)
-            Circle()
-                .fill(Color(red: 0.55, green: 0.25, blue: 0.95).opacity(0.35))
-                .frame(width: 380, height: 380)
-                .blur(radius: 120)
-                .offset(x: -150, y: 330)
-            Circle()
-                .fill(Color(red: 0.2, green: 0.85, blue: 0.95).opacity(0.16))
-                .frame(width: 260, height: 260)
-                .blur(radius: 90)
-                .offset(x: -60, y: -40)
-        }
-        .ignoresSafeArea()
     }
 }
 
@@ -362,56 +328,36 @@ struct Header: View {
     let now: Date
     let saint: String?
 
-    private var greeting: String {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = JarvisFormat.paris
-        let h = cal.component(.hour, from: now)
-        return h < 5 ? "Bonne nuit" : h < 18 ? "Bonjour" : "Bonsoir"
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(JarvisFormat.time.string(from: now))
+                .font(.system(size: 56, weight: .light))
+                .monospacedDigit()
+                .foregroundStyle(.white)
             Text(JarvisFormat.capitalized(JarvisFormat.day.string(from: now)) + ((saint ?? "").isEmpty ? "" : " · " + (saint ?? "")))
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.7))
+                .font(.system(size: 15))
+                .foregroundStyle(JarvisStyle.secondary)
                 .lineLimit(1)
-            HStack(alignment: .firstTextBaseline) {
-                Text(greeting)
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                Spacer()
-                Text(JarvisFormat.time.string(from: now))
-                    .font(.system(size: 34, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(LinearGradient(colors: [Color(red: 0.6, green: 0.95, blue: 1), Color(red: 0.3, green: 0.6, blue: 1)], startPoint: .top, endPoint: .bottom))
-            }
         }
     }
 }
 
-struct WidgetCard<Content: View>: View {
+/// Ligne d'information plate : intitulé gris à gauche, contenu à droite
+struct WidgetRow<Content: View>: View {
+    let label: String
     let content: Content
-    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    init(_ label: String, @ViewBuilder content: () -> Content) { self.label = label; self.content = content() }
     var body: some View {
-        content
-            .padding(15)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 0.7))
-    }
-}
-
-struct WidgetTitle: View {
-    let symbol: String
-    let text: String
-    let color: Color
-    var body: some View {
-        Label(text, systemImage: symbol)
-            .font(.system(size: 12, weight: .bold))
-            .textCase(.uppercase)
-            .foregroundStyle(color)
-            .labelStyle(.titleAndIcon)
-            .lineLimit(1)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(.system(size: 12))
+                .foregroundStyle(JarvisStyle.secondary)
+            content
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(JarvisStyle.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -439,34 +385,20 @@ struct NextCourseWidget: View {
     }
 
     var body: some View {
-        WidgetCard {
-            VStack(alignment: .leading, spacing: 6) {
-                WidgetTitle(symbol: "graduationcap.fill", text: "Prochain cours", color: Color(red: 1, green: 0.62, blue: 0.3))
-                if let next, let subject = next.subject {
-                    Spacer(minLength: 0)
-                    Text(subject)
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
-                    Text(when)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Text([next.type ?? "", next.room ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.55))
-                        .lineLimit(1)
-                } else {
-                    Spacer(minLength: 0)
-                    Text("Aucun cours à venir")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
-                    Text("Ouvre ECAM pour mettre à jour")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.6))
-                }
+        WidgetRow("Prochain cours") {
+            if let next, let subject = next.subject {
+                Text(subject)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(([when] + [next.room ?? ""]).filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .lineLimit(1)
+            } else {
+                Text("Aucun cours à venir")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.white)
             }
         }
     }
@@ -476,32 +408,21 @@ struct BudgetWidget: View {
     let budget: JarvisInfo.Budget?
 
     var body: some View {
-        WidgetCard {
-            VStack(alignment: .leading, spacing: 6) {
-                WidgetTitle(symbol: "eurosign.circle.fill", text: "Budget", color: Color(red: 0.35, green: 0.9, blue: 0.6))
-                Spacer(minLength: 0)
-                if let budget, let left = budget.left {
+        WidgetRow("Budget du jour") {
+            if let budget, let left = budget.left {
+                HStack(alignment: .firstTextBaseline) {
                     Text(left)
-                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .font(.system(size: 16, weight: .medium))
                         .monospacedDigit()
-                        .foregroundStyle(budget.over == true ? Color(red: 1, green: 0.42, blue: 0.42) : .white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    Text(budget.over == true ? "dépassé aujourd’hui" : "à dépenser aujourd’hui")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.75))
-                    Text(budget.status == "ok" ? "Dans le vert" : budget.status == "late" ? "Au-dessus du rythme" : budget.status == "over" ? "Budget du mois dépassé" : "")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.55))
-                        .lineLimit(1)
-                } else {
-                    Text("Pas encore réglé")
-                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text("Touche pour ouvrir le budget")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.6))
+                    Text(budget.over == true ? "dépassé" : "restant")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.7))
                 }
+            } else {
+                Text("Pas encore réglé")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.white)
             }
         }
     }
