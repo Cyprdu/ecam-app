@@ -98,8 +98,8 @@ final class ShareModel: NSObject, ObservableObject, URLSessionTaskDelegate {
     }
 
     private func upload(_ p: Payload) async throws {
-        guard let link else { throw URLError(.badURL) }
-        var req = URLRequest(url: link)
+        guard let target = link else { throw URLError(.badURL) }
+        var req = URLRequest(url: target)
         req.httpMethod = "POST"
         req.setValue("iphone", forHTTPHeaderField: "x-source")
         req.timeoutInterval = 600
