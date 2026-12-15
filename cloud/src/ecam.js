@@ -7,17 +7,20 @@ const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const aesKey = (env) => crypto.subtle.importKey('raw', unb64(env.CRED_KEY), 'AES-GCM', false, ['encrypt', 'decrypt']);
 
-export async function saveCreds(env, username, password) {
+export async function seal(env, obj) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(env), enc.encode(JSON.stringify({ username, password })));
-  await env.DB.prepare("INSERT OR REPLACE INTO kv VALUES ('creds', ?)").bind(JSON.stringify({ iv: b64(iv), data: b64(data) })).run();
+  return { iv: b64(iv), data: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(env), enc.encode(JSON.stringify(obj)))) };
+}
+export const unseal = async (env, { iv, data }) => JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, await aesKey(env), unb64(data))));
+
+export async function saveCreds(env, username, password) {
+  await env.DB.prepare("INSERT OR REPLACE INTO kv VALUES ('creds', ?)").bind(JSON.stringify(await seal(env, { username, password }))).run();
 }
 
 async function loadCreds(env) {
   const row = await env.DB.prepare("SELECT value FROM kv WHERE key='creds'").first();
   if (!row) return null;
-  const { iv, data } = JSON.parse(row.value);
-  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, await aesKey(env), unb64(data))));
+  return unseal(env, JSON.parse(row.value));
 }
 
 // ---------- Navigation avec cookies (un pot par site) ----------

@@ -6,7 +6,7 @@ import UIKit
 // Chaque app reste en mémoire après la première ouverture : la rouvrir est instantané.
 
 enum JarvisApp: String, CaseIterable, Identifiable {
-    case ecam, budget, cinema, partage, horloge, spirituel
+    case ecam, budget, cinema, partage, offres, horloge, spirituel
 
     var id: String { rawValue }
 
@@ -16,6 +16,7 @@ enum JarvisApp: String, CaseIterable, Identifiable {
         case .budget: return "Budget"
         case .cinema: return "Cinéma"
         case .partage: return "Partage"
+        case .offres: return "Offres"
         case .horloge: return "Horloge"
         case .spirituel: return "Spirituel"
         }
@@ -27,6 +28,7 @@ enum JarvisApp: String, CaseIterable, Identifiable {
         case .budget: return "eurosign"
         case .cinema: return "film"
         case .partage: return "arrow.up.arrow.down"
+        case .offres: return "briefcase"
         case .horloge: return "moon"
         case .spirituel: return "book.closed"
         }

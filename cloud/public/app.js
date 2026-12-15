@@ -2084,7 +2084,7 @@ function render(animate = true, anim) {
   tabbar.hidden = JARVIS_SOLO;
   const [route, arg] = location.hash.slice(1).split('/').map(decodeURIComponent);
   if (route === 'agenda' && /^\d{4}-\d{2}-\d{2}$/.test(arg || '')) selDay = arg;
-  const tab = { cours: 'agenda', matiere: 'devoirs', matieres: 'devoirs', rappels: 'devoirs', reglages: 'ecam', budget: 'ecam', cinema: 'ecam', films: 'ecam', film: 'ecam', salle: 'ecam', note: 'notes', fiche: null, doc: null, transcription: null }[route] ?? (route || 'agenda');
+  const tab = { cours: 'agenda', matiere: 'devoirs', matieres: 'devoirs', rappels: 'devoirs', reglages: 'ecam', budget: 'ecam', cinema: 'ecam', films: 'ecam', film: 'ecam', salle: 'ecam', offres: 'ecam', note: 'notes', fiche: null, doc: null, transcription: null }[route] ?? (route || 'agenda');
   const wide = matchMedia('(min-width: 1024px)').matches;
   tabbar.querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (wide && route === 'reglages' ? 'reglages' : tab)));
   moveIndicator();
@@ -2094,7 +2094,7 @@ function render(animate = true, anim) {
   if (route === 'fiche') { if (animate) { vFiche(arg); view.scrollTop = 0; play('push'); } return; }
   if (route === 'doc' || route === 'transcription') { if (animate) { (route === 'doc' ? vDoc : vTranscript)(arg); view.scrollTop = 0; play('push'); } miniPlayer(); return; }
   try {
-    view.innerHTML = route === 'cours' ? vCours(arg) : route === 'matieres' ? vRappels('matieres') : route === 'assistant' ? vAssistant() : route === 'matiere' ? vMatiere(arg) : route === 'rappels' || route === 'devoirs' ? vRappels(arg) : route === 'notes' ? vNotes() : route === 'note' ? vNote(arg) : route === 'ecam' ? vEcam() : route === 'reglages' ? vReglages() : route === 'budget' ? vBudget(arg) : route === 'cinema' ? vCinema() : route === 'films' ? vFilms() : route === 'film' ? vFilm(arg) : route === 'salle' ? vSalle(arg) : route === 'spirituel' ? vSpirituel() : route === 'horloge' ? vHorloge() : vAgenda();
+    view.innerHTML = route === 'cours' ? vCours(arg) : route === 'matieres' ? vRappels('matieres') : route === 'assistant' ? vAssistant() : route === 'matiere' ? vMatiere(arg) : route === 'rappels' || route === 'devoirs' ? vRappels(arg) : route === 'notes' ? vNotes() : route === 'note' ? vNote(arg) : route === 'ecam' ? vEcam() : route === 'reglages' ? vReglages() : route === 'budget' ? vBudget(arg) : route === 'cinema' ? vCinema() : route === 'films' ? vFilms() : route === 'film' ? vFilm(arg) : route === 'salle' ? vSalle(arg) : route === 'spirituel' ? vSpirituel() : route === 'horloge' ? vHorloge() : route === 'offres' ? vOffres(arg) : vAgenda();
     if (animate) { play(/^(cours|matiere|reglages|note|budget|films|film|salle)$/.test(route) ? 'push' : 'enter'); view.scrollTop = 0; } else { view.scrollTop = prevScroll; if (anim) play(anim); }
     bind(route, arg);
     jarvisAfter(route);
@@ -2221,6 +2221,7 @@ function bind(route, arg) {
   bindCharts(view);
   if (route === 'budget') bindBudget(view);
   if (route === 'spirituel') bindSpirituel();
+  if (route === 'offres') bindOffres();
   if (route === 'films') bindFilms();
   if (route === 'film') bindFilm(arg);
   if (route === 'salle') bindSalle(arg);

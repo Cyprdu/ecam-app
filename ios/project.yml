@@ -28,8 +28,8 @@ targets:
       path: native/App/Info.plist
       properties:
         CFBundleDisplayName: Jarvis
-        CFBundleShortVersionString: "2.1"
-        CFBundleVersion: "3"
+        CFBundleShortVersionString: "2.2"
+        CFBundleVersion: "4"
         UILaunchScreen: {}
         # jarvis://partage, jarvis://ecam… (Raccourcis, automatisations)
         CFBundleURLTypes:
@@ -49,7 +49,7 @@ targets:
             UIApplicationShortcutItemIconSymbolName: moon.stars.fill
         NSMicrophoneUsageDescription: "Pour enregistrer tes cours (ils sont transcrits et transformés en fiches)."
         UIBackgroundModes: [audio, fetch]
-        BGTaskSchedulerPermittedIdentifiers: [fr.cyprdu.moncine.veille]   # Mon Ciné : films suivis
+        BGTaskSchedulerPermittedIdentifiers: [fr.cyprdu.moncine.veille]   # films suivis (Mon Ciné) et offres d'alternance
         NSCameraUsageDescription: "Pour scanner le QR code de tes billets et cartes de cinéma."
         NSLocationWhenInUseUsageDescription: "Pour trier les cinémas du plus proche au plus loin. Ta position reste sur l’iPhone."
         NSFaceIDUsageDescription: "Pour protéger tes billets et cartes prépayées."

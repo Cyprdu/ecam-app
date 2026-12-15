@@ -5,8 +5,8 @@
 
 const JARVIS = window.JARVIS_APP || new URLSearchParams(location.search).get('jarvis') || null; // ?jarvis=budget : aperçu sur ordinateur
 const JARVIS_SOLO = !!JARVIS && JARVIS !== 'ecam'; // une seule fonctionnalité : pas d'onglets ECAM
-const JARVIS_ROOTS = { ecam: ['', 'agenda', 'devoirs', 'assistant', 'notes', 'ecam'], budget: ['budget'], cinema: ['films'], spirituel: ['spirituel'], horloge: ['horloge'] };
-const JARVIS_START = { budget: '#budget', cinema: '#films', spirituel: '#spirituel', horloge: '#horloge' };
+const JARVIS_ROOTS = { ecam: ['', 'agenda', 'devoirs', 'assistant', 'notes', 'ecam'], budget: ['budget'], cinema: ['films'], spirituel: ['spirituel'], horloge: ['horloge'], offres: ['offres'] };
+const JARVIS_START = { budget: '#budget', cinema: '#films', spirituel: '#spirituel', horloge: '#horloge', offres: '#offres' };
 if (JARVIS) document.documentElement.classList.add('jarvis', 'jarvis-' + JARVIS, ...(JARVIS_SOLO ? ['jarvis-solo'] : []));
 if (JARVIS_SOLO && !(JARVIS_ROOTS[JARVIS] || []).includes(location.hash.slice(1).split('/')[0])) history.replaceState(null, '', JARVIS_START[JARVIS] || '#');
 
@@ -30,15 +30,23 @@ function jarvisAfter(route) {
   if (!JARVIS) return;
   jarvisRoot();
   jarvisInfo();
+  jarvisOffresLink();
   const root = jarvisIsRootRoute(route);
   view.querySelectorAll('a.back[href="#ecam"]').forEach((a) => {
     if (root) a.remove();
-    else if (JARVIS_SOLO) { a.href = JARVIS_START[JARVIS]; a.lastChild.textContent = { budget: 'Budget', cinema: 'Cinéma', spirituel: 'Spirituel', horloge: 'Horloge' }[JARVIS]; }
+    else if (JARVIS_SOLO) { a.href = JARVIS_START[JARVIS]; a.lastChild.textContent = { budget: 'Budget', cinema: 'Cinéma', spirituel: 'Spirituel', horloge: 'Horloge', offres: 'Offres' }[JARVIS]; }
   });
   if (root && !view.querySelector('.jarvis-back')) {
     view.insertAdjacentHTML('afterbegin', `<button type="button" class="back jarvis-back">${icon('chevron-left')}Jarvis</button>`);
     view.querySelector('.jarvis-back').onclick = jarvisHome;
   }
+}
+
+// Lien secret des alertes « offres », lu en arrière-plan par la coque pour les notifications (le serveur calcule le même)
+async function jarvisOffresLink() {
+  if (!NATIVE?.jarvis || !KEY || jarvisOffresLink.done) return;
+  jarvisOffresLink.done = true;
+  try { NATIVE.jarvis({ offres: (await api('/izia/link')).url }).catch(() => {}); } catch { jarvisOffresLink.done = false; }
 }
 
 // Résumé pour l'écran d'accueil (widgets « Prochain cours », « Budget », pastille des devoirs)
@@ -92,5 +100,6 @@ if (JARVIS === 'horloge') addEventListener('load', () => setTimeout(() => { if (
 window.jarvisShown = () => {
   if (!JARVIS) return;
   if (JARVIS === 'horloge' && KEY && !CLK) openClock();
+  else if (JARVIS === 'offres' && KEY) loadOffres();
   else refresh();
 };

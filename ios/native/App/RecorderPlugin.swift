@@ -52,13 +52,15 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    // { root: Bool } et/ou { info: "<JSON>" } (voir cloud/public/jarvis.js)
+    // { root: Bool }, { info: "<JSON>" } et/ou { offres: "<lien des alertes>" } (voir cloud/public/jarvis.js)
     @objc func jarvis(_ call: CAPPluginCall) {
         let root = call.getBool("root")
         let info = call.getString("info")
+        let offres = call.getString("offres")
         DispatchQueue.main.async {
             if let root { (self.bridge?.viewController as? EcamViewController)?.setRoot(root) }
             if let info { JarvisCenter.shared.update(infoJSON: info) }
+            if let offres { Offres.setLink(offres) }
             call.resolve()
         }
     }

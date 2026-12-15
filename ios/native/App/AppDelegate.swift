@@ -14,11 +14,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         window?.makeKeyAndVisible()
         JarvisCenter.shared.preload()
         UNUserNotificationCenter.current().delegate = self
-        // Cinéma (Mon Ciné) : surveillance des films suivis en arrière-plan
+        // Réveil en arrière-plan : offres d'alternance, puis films suivis (Mon Ciné)
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Veille.id, using: nil) { task in
             Task { @MainActor in
-                Veille.planifier()
-                await Veille.run(Store.shared)
+                Offres.planifier()
+                await Offres.check()
+                if Veille.derniere < .now.addingTimeInterval(-4 * 3600) { await Veille.run(Store.shared) }
                 task.setTaskCompleted(success: true)
             }
         }
@@ -47,12 +48,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     func applicationDidBecomeActive(_ application: UIApplication) {
         Recorder.recoverInterrupted()
         Uploader.shared.resumePending()
+        Task { await Offres.check() }
         if Accueil.shared.ready && Veille.derniere < .now.addingTimeInterval(-1200) { Task { await Veille.run(Store.shared) } }
     }
 
     func applicationDidEnterBackground(_ application: UIApplication) {
         Uploader.shared.handOver()
-        if Accueil.shared.ready { Veille.planifier() }
+        Offres.planifier()
     }
 
     // Fermée depuis le sélecteur d'apps pendant un enregistrement : on finalise la tranche en cours (fichier lisible),
@@ -81,8 +83,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         guard let path = response.notification.request.content.userInfo["url"] as? String,
               let hash = path.split(separator: "#", maxSplits: 1).last, path.contains("#") else { return }
         let js = "location.hash = \(String(reflecting: "#" + hash))"
+        let target: JarvisApp = hash.hasPrefix("offres") ? .offres : .ecam
         await MainActor.run {
-            JarvisCenter.shared.open(.ecam) { vc in
+            JarvisCenter.shared.open(target) { vc in
                 // petit délai fixe pour laisser la page se charger au démarrage à froid
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { (vc as? EcamViewController)?.webView?.evaluateJavaScript(js) }
             }

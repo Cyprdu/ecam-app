@@ -1050,3 +1050,14 @@ html.clock-open, html.clock-open body { background: #000 !important; overflow: h
 .spirit-saint .k { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 600; }
 .spirit-saint .k svg { width: 16px; height: 16px; }
 .spirit-saint b { font-size: 20px; }
+
+/* Offres d'alternance */
+.offre .t { white-space: normal; }
+.offre-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.offre-tags:empty { display: none; }
+.offre-score { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); min-width: 26px; text-align: right; }
+.offre > svg.offre-fav { width: 17px; height: 17px; fill: currentColor; color: var(--text); flex: none; }
+.offre-filters { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 14px; scrollbar-width: none; }
+.offre-filters .chip { flex: none; padding: 8px 13px; font-size: 13.5px; }
+.offre-check { display: flex; align-items: center; gap: 10px; margin: 4px 4px 16px; }
+.offre-warn { padding: 12px 15px; margin-bottom: 14px; color: var(--warn); }

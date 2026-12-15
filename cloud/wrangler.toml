@@ -20,7 +20,7 @@ bucket_name = "ecam-files"
 binding = "AI"
 
 [triggers]
-crons = ["5,35 * * * *"]
+crons = ["5,35 * * * *", "*/20 * * * *"] # */20 : offres iziA
 
 [vars]
 CLOUD_FALLBACK_HOURS = "12"
