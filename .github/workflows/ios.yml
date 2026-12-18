@@ -18,6 +18,10 @@ jobs:
           XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
           if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
           xcodebuild -version
+      - name: Tests Kairos (logique de comptage)
+        run: |
+          swiftc ios/native/App/Kairos/KairosLogic.swift ios/tests/kairos/main.swift -o /tmp/kairos-tests
+          /tmp/kairos-tests
       - name: Mon Ciné (app Cinéma)
         run: |
           git clone --depth 1 https://github.com/Cyprdu/mon-cine.git ios/moncine

@@ -28,8 +28,8 @@ targets:
       path: native/App/Info.plist
       properties:
         CFBundleDisplayName: Jarvis
-        CFBundleShortVersionString: "2.2"
-        CFBundleVersion: "4"
+        CFBundleShortVersionString: "2.3"
+        CFBundleVersion: "5"
         UILaunchScreen: {}
         # jarvis://partage, jarvis://ecam… (Raccourcis, automatisations)
         CFBundleURLTypes:
@@ -44,6 +44,9 @@ targets:
           - UIApplicationShortcutItemType: fr.cyprien.jarvis.ecam
             UIApplicationShortcutItemTitle: ECAM
             UIApplicationShortcutItemIconSymbolName: graduationcap.fill
+          - UIApplicationShortcutItemType: fr.cyprien.jarvis.kairos
+            UIApplicationShortcutItemTitle: Kairos
+            UIApplicationShortcutItemIconSymbolName: hourglass
           - UIApplicationShortcutItemType: fr.cyprien.jarvis.horloge
             UIApplicationShortcutItemTitle: Horloge de nuit
             UIApplicationShortcutItemIconSymbolName: moon.stars.fill

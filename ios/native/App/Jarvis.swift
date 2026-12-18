@@ -6,7 +6,7 @@ import UIKit
 // Chaque app reste en mémoire après la première ouverture : la rouvrir est instantané.
 
 enum JarvisApp: String, CaseIterable, Identifiable {
-    case ecam, budget, cinema, partage, offres, horloge, spirituel
+    case ecam, budget, cinema, partage, offres, kairos, horloge, spirituel
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum JarvisApp: String, CaseIterable, Identifiable {
         case .cinema: return "Cinéma"
         case .partage: return "Partage"
         case .offres: return "Offres"
+        case .kairos: return "Kairos"
         case .horloge: return "Horloge"
         case .spirituel: return "Spirituel"
         }
@@ -29,6 +30,7 @@ enum JarvisApp: String, CaseIterable, Identifiable {
         case .cinema: return "film"
         case .partage: return "arrow.up.arrow.down"
         case .offres: return "briefcase"
+        case .kairos: return "hourglass"
         case .horloge: return "moon"
         case .spirituel: return "book.closed"
         }
@@ -108,7 +110,7 @@ final class JarvisCenter: ObservableObject {
 
     func controller(for app: JarvisApp) -> UIViewController & JarvisScreen {
         if let vc = controllers[app] { return vc }
-        let vc: UIViewController & JarvisScreen = app == .cinema ? CineController() : EcamViewController(app: app)
+        let vc: UIViewController & JarvisScreen = app == .cinema ? CineController() : app == .kairos ? KairosController() : EcamViewController(app: app)
         controllers[app] = vc
         return vc
     }
@@ -158,7 +160,7 @@ final class JarvisCenter: ObservableObject {
 
     // Mémoire faible : on libère les apps fermées (sauf ECAM, qui garde l'enregistreur et les envois)
     private func trim() {
-        for (app, vc) in controllers where app != .ecam && vc !== current { controllers[app] = nil }
+        for (app, vc) in controllers where app != .ecam && app != .kairos && vc !== current { controllers[app] = nil }
     }
 }
 

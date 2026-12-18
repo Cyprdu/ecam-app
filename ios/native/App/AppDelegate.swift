@@ -49,6 +49,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         Recorder.recoverInterrupted()
         Uploader.shared.resumePending()
         Task { await Offres.check() }
+        // Kairos : Jarvis ouvert par l'automatisation « app bloquée » → écran de blocage
+        Task { @MainActor in
+            if await KairosStore.shared.state().shouldBlock(now: .now) != nil { JarvisCenter.shared.open(.kairos) }
+        }
         if Accueil.shared.ready && Veille.derniere < .now.addingTimeInterval(-1200) { Task { await Veille.run(Store.shared) } }
     }
 
@@ -75,6 +79,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
     // Toucher un rappel : ouvre la bonne page de l'app (userInfo["url"] = « /#cours/… », « /#devoirs »)
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if let app = response.notification.request.content.userInfo["kairos"] as? String { // « Limite atteinte »
+            await KairosStore.shared.markBlocked(app)
+            await MainActor.run { JarvisCenter.shared.open(.kairos) }
+            return
+        }
         if response.notification.request.content.userInfo["film"] != nil { // rappel Mon Ciné : ouvre la fiche du film
             await Avis.shared.userNotificationCenter(center, didReceive: response)
             await MainActor.run { JarvisCenter.shared.open(.cinema) }
